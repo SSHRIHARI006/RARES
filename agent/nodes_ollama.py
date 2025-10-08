@@ -92,7 +92,7 @@ Action_Input: Your complete solution"""
         
         if response.status_code == 200:
             result = response.json()
-            content = result.get("message", {}).get("content", "")
+            content = result.get("response", "")  # Ollama uses 'response' key
             if content:
                 print(f"[DEBUG] Got complete response content: {content}")
                 # Check if response has expected format
@@ -119,8 +119,12 @@ Action_Input: Your complete solution"""
         return f"Error: {type(e).__name__}: {str(e)}"
 
 def _normalize_llm_to_tir(raw: str, query: str = "") -> str:
-    import re
     print(f"[DEBUG] Normalizing raw response: {raw[:200]}")
+    
+    # Check if we already have a properly formatted response
+    if "Rationale:" in raw and "Action:" in raw and "Action_Input:" in raw:
+        print("[DEBUG] Found properly formatted response")
+        return raw.strip()
     
     # Get any meaningful text we can find
     text = raw.strip()
@@ -137,10 +141,12 @@ def _normalize_llm_to_tir(raw: str, query: str = "") -> str:
         print(f"[DEBUG] Found structured solution: {answer[:200]}...")
         return f"Rationale: Step-by-step solution found\nAction: Finish\nAction_Input: {answer}"
     
-    # If we didn't get a good answer, use the whole response if it's substantial
-    if len(text) > 100:
-        print(f"[DEBUG] Using full response: {text[:100]}...")
-        return f"Rationale: Full response\nAction: Finish\nAction_Input: {text}"
+    # If we have a substantial response, use it directly
+    if len(text) > 50:  # Lowered threshold to catch meaningful responses
+        print(f"[DEBUG] Using meaningful response: {text}")
+        rationale = text.split('\n')[0] if '\n' in text else text
+        action_input = text
+        return f"Rationale: {rationale}\nAction: Finish\nAction_Input: {action_input}"
     
     # Otherwise try to extract any meaningful content
     rationale = re.search(r'Rationale:\s*(.+?)(?=Action:|$)', raw, re.IGNORECASE | re.DOTALL)
