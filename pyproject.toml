@@ -1,0 +1,17 @@
+[project]
+name = "ethoos"
+version = "0.1.0"
+description = "RARES Agent for Logic Problem Solving with Multiple LLM Backends"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "groq>=0.32.0",
+    "huggingface-hub>=0.35.3",
+    "langgraph>=0.6.8",
+    "pandas>=2.3.3",
+    "pydantic>=2.11.9",
+    "python-dotenv>=1.1.1",
+    "requests>=2.31.0",
+    "scikit-learn>=1.7.2",
+    "sympy>=1.14.0",
+]
