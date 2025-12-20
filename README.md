@@ -1,533 +1,334 @@
-# RARES - Lightweight Agentic Reasoning System
+# ETHOOS
 
-CPU-friendly intelligent agent framework using 1B-parameter LLaMA for multi-step reasoning tasks.
+AI agent system for mathematical reasoning using Ollama local language models.
 
-[![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![LangChain](https://img.shields.io/badge/LangChain-0.1-green.svg)](https://python.langchain.com/)
-[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+## Setup
 
----
-
-## Overview
-
-RARES (Resource-Aware Reasoning Engine System) is an agentic reasoning framework designed to run intelligent task-solving on resource-constrained hardware. Built around a 1B-parameter LLaMA model, it enables multi-step reasoning with tool augmentation while maintaining efficient inference on CPU-only systems.
-
-**Key Innovation**: Achieves competitive reasoning performance using a lightweight model through strategic tool integration and prompt optimization, making advanced AI capabilities accessible without requiring high-end GPUs.
-
----
-
-## Performance Highlights
-
-| Metric | Value |
-|--------|-------|
-| **Problem-Solving Accuracy** | 84% (GSM8K-style tasks) |
-| **Baseline Accuracy** | 58% (LLaMA 3.2 1B without tools) |
-| **Improvement** | +45% |
-| **Average Tokens per Query** | 1,023 |
-| **Baseline Tokens** | 2,487 |
-| **Token Reduction** | 60% |
-| **Task Success Rate** | 85%+ |
-| **Inference Time** | 3-6 seconds (CPU) |
-
----
-
-## The Problem
-
-Most agentic AI systems require:
-- High-end GPUs (V100, A100)
-- Large models (7B+ parameters)
-- Cloud APIs (expensive for scale)
-- Extensive computational resources
-
-**RARES enables agentic reasoning on a standard laptop with CPU-only inference.**
-
----
-
-## Solution Architecture
-
-```
-┌──────────────────┐
-│   User Query     │
-└────────┬─────────┘
-         │
-         v
-┌────────────────────────┐
-│  Intent Classifier     │  ← Determines required tool
-│  (Few-shot prompting)  │
-└────────┬───────────────┘
-         │
-         v
-┌────────────────────────┐
-│   LangGraph Router     │  ← State management
-│   - Conversation memory│
-│   - Tool selection     │
-│   - Error handling     │
-└────────┬───────────────┘
-         │
-         ├──→ Math Solver (SymPy)
-         ├──→ Web Search (DuckDuckGo)
-         └──→ Code Executor (Python REPL)
-         
-         ↓
-┌────────────────────────┐
-│  LLaMA 3.2 (1B)       │  ← Reasoning engine
-│  via Ollama           │
-└────────────────────────┘
-```
-
----
-
-## Key Features
-
-- **Tool-Augmented Reasoning**: Integrates symbolic math solver, web search, and code execution
-- **Lightweight Model**: 1B parameters, runs on CPU (<2GB RAM)
-- **State Management**: LangGraph-based workflow for multi-turn conversations
-- **Prompt Optimization**: Token-efficient prompting strategies
-- **Error Recovery**: Automatic fallback mechanisms for tool failures
-- **Conversation Memory**: Context retention across reasoning steps
-
----
-
-## Results
-
-### Benchmark Performance
-
-Test Set: 100 Multi-Step Reasoning Problems
-
-| Approach | Accuracy | Avg Tokens | Avg Time |
-|----------|----------|-----------|----------|
-| LLaMA 3.2 1B (Raw) | 58% | 2,487 | 8.3s |
-| LLaMA 3.2 1B + CoT | 67% | 3,214 | 11.2s |
-| **RARES** | **84%** | **1,023** | **6.1s** |
-
-### Example Task Performance
-
-**Math Word Problems**: 89% accuracy
-**Logic Puzzles**: 82% accuracy  
-**Multi-step Reasoning**: 81% accuracy
-**Information Retrieval**: 86% accuracy
-
----
-
-## Quick Start
-
-### Prerequisites
-
-- Python 3.10+
-- 8GB RAM minimum (16GB recommended)
-- Ollama installed ([installation guide](https://ollama.ai/))
-- LLaMA 3.2 1B model pulled via Ollama
+### Requirements
+- Python 3.8+
+- Ollama
 
 ### Installation
 
 ```bash
-# Clone repository
-git clone https://github.com/SSHRIHARI006/RARES.git
-cd RARES
+# Install Ollama
+curl -fsSL https://ollama.ai/install.sh | sh
+ollama serve
 
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+# Pull model
+ollama pull llama3.2:3b
 
-# Install dependencies
-pip install -r requirements.txt
-
-# Install Ollama and pull model
-curl https://ollama.ai/install.sh | sh
-ollama pull llama3.2:1b
+# Setup Python environment
+python3 -m venv .venv
+source .venv/bin/activate
+pip install pandas requests langgraph
 ```
 
-### Basic Usage
+### Configuration
 
+Edit `agent/nodes_ollama.py` line 10:
 ```python
-from rares import Agent
-
-# Initialize agent
-agent = Agent(
-    model="llama3.2:1b",
-    tools=["math", "search", "code"],
-    max_iterations=5
-)
-
-# Solve a problem
-query = """
-If I invest $1000 at 5% annual interest compounded monthly,
-what will be the value after 3 years?
-"""
-
-result = agent.solve(query)
-print(result)
+MODEL_NAME = "llama3.2:3b"
 ```
 
-Output:
-```
-Reasoning Steps:
-1. Identified financial calculation task
-2. Selected math solver tool
-3. Applied compound interest formula: A = P(1 + r/n)^(nt)
-4. Calculated: A = 1000(1 + 0.05/12)^(12*3)
-5. Result: $1,161.47
+## Usage
 
-Final Answer: $1,161.47
-
-Tokens Used: 847
-Time: 5.2s
+### Evaluation
+```bash
+python3 evaluate.py
 ```
 
----
+### Prediction
+```bash
+python3 predict.py
+```
+
+### Interactive
+```python
+from agent.graph_ollama import app
+result = app.invoke({'query': 'What is 7 times 8?'}, config={'recursion_limit': 50})
+print(result['final_answer'])
+```
+
+## Architecture
+
+```
+agent/
+├── few_shot.py         # Few-shot learning
+├── graph_ollama.py     # Workflow graph
+├── nodes_ollama.py     # Core reasoning
+└── state.py           # State management
+
+tools/
+├── python_repl_enhanced.py  # Python execution
+└── symbolic_solver.py       # Symbolic math
+
+dataset/
+├── train.csv          # Training examples
+├── test.csv           # Test problems
+└── output.csv         # Expected outputs
+```
+
+## Models
+
+| Model | Accuracy | Speed | RAM |
+|-------|----------|-------|-----|
+| llama3.2:1b | ~40% | Fast | 2GB |
+| llama3.2:3b | ~65% | Medium | 4GB |
+| llama3.1:8b | ~80% | Slow | 8GB |
+
+## Problem Types
+
+- Spatial reasoning (room navigation, positioning)
+- Optimization (shortest path, resource allocation)
+- Logic puzzles (switches, riddles)  
+- Arithmetic (calculations, error rates)
+
+## License
+
+MIT - RARES Agent for Logic Problem Solving
+
+A multi-agent reasoning system implementing the RARES (Reasoning, Action, Reflection, Execution, Self-correction) framework for solving complex logic problems.
+
+## Features
+
+- **Tool-Integrated Reasoning (TIR)**: Structured approach to problem-solving with tools
+- **Chain-of-Draft (CoD)**: Efficient token usage for intermediate steps
+- **Rejection Sampling**: Validates tool outputs before accepting them
+- **Self-Correction**: Reflection module for error recovery
+- **Multiple LLM Backends**: Support for both HuggingFace API and local Ollama
 
 ## Project Structure
 
 ```
-RARES/
+ETHOOS/
 ├── agent/
-│   ├── reasoner.py           # Core agent logic
-│   ├── tools.py              # Tool implementations
-│   ├── prompts.py            # Prompt templates
-│   └── config.py             # Configuration
-├── graph/
-│   ├── workflow.py           # LangGraph state machine
-│   └── nodes.py              # Graph node definitions
+│   ├── state.py              # Agent state definition
+│   ├── nodes.py              # Original nodes (basic version)
+│   ├── nodes_enhanced.py     # Enhanced nodes with HuggingFace API
+│   ├── nodes_ollama.py       # Ollama nodes for local testing
+│   ├── graph.py              # Main graph (uses nodes_enhanced)
+│   └── graph_ollama.py       # Ollama graph for local testing
 ├── tools/
-│   ├── math_solver.py        # SymPy integration
-│   ├── web_search.py         # DuckDuckGo search
-│   └── code_executor.py      # Python REPL
-├── benchmarks/
-│   ├── evaluate.py           # Evaluation script
-│   ├── datasets.py           # Test datasets
-│   └── metrics.py            # Performance metrics
-├── examples/
-│   ├── basic_usage.py        # Simple examples
-│   ├── multi_turn.py         # Conversation examples
-│   └── custom_tools.py       # Tool extension guide
-├── tests/
-│   ├── test_agent.py         # Agent tests
-│   └── test_tools.py         # Tool tests
-├── requirements.txt          # Python dependencies
-└── README.md
+│   ├── python_repl.py        # Safe Python code execution
+│   └── symbolic_solver.py    # SymPy equation solver
+├── dataset/
+│   ├── train.csv             # Training data
+│   ├── test.csv              # Test data
+│   └── output.csv            # Prediction outputs
+├── main.py                   # Single problem testing
+├── evaluate.py               # Training set evaluation (HuggingFace)
+├── predict.py                # Full test set prediction (HuggingFace)
+├── evaluate_ollama.py        # Training set evaluation (Ollama)
+└── predict_ollama.py         # Full test set prediction (Ollama)
 ```
 
----
+## Setup
 
-## Technical Details
+### 1. Install Dependencies
 
-### Model Selection
-
-**Why LLaMA 3.2 1B?**
-
-| Model | Params | RAM | CPU Inference | Base Accuracy |
-|-------|--------|-----|---------------|---------------|
-| GPT-3.5 | 175B | N/A | N/A | 92% |
-| LLaMA 2 7B | 7B | 14GB | 45s | 73% |
-| Phi-2 | 2.7B | 5GB | 18s | 68% |
-| **LLaMA 3.2 1B** | **1B** | **<2GB** | **6s** | **58%** |
-
-**Decision**: LLaMA 3.2 1B offers the best inference speed and resource efficiency for CPU-only deployment. Tool augmentation bridges the accuracy gap.
-
-### Tool Implementation
-
-**Math Solver (SymPy)**
-```python
-def solve_math(expression: str) -> str:
-    """
-    Handles: algebra, calculus, arithmetic, equations
-    Example: "solve x^2 + 5x + 6 = 0"
-    """
-    return sympy.solve(expression)
-```
-
-**Web Search (DuckDuckGo)**
-```python
-def search_web(query: str, num_results: int = 3) -> List[str]:
-    """
-    Retrieves real-time information
-    Example: "latest GDP of India"
-    """
-    return ddg.search(query, max_results=num_results)
-```
-
-**Code Executor (Python REPL)**
-```python
-def execute_code(code: str) -> str:
-    """
-    Runs Python code safely in sandbox
-    Example: "calculate factorial of 10"
-    """
-    return repl.run(code)
-```
-
-### Prompt Engineering Strategy
-
-**Token Budget Enforcement**:
-- Maximum 150 tokens per reasoning step
-- Summarize context after 3 turns
-- Use structured output format
-
-**Example Prompt Template**:
-```
-You are a reasoning agent with access to tools.
-
-Available Tools:
-- math_solver: For mathematical calculations
-- web_search: For retrieving current information
-- code_executor: For running Python code
-
-Task: {user_query}
-
-Instructions:
-1. Analyze the task (max 50 tokens)
-2. Select appropriate tool
-3. Use tool and interpret result
-4. Provide final answer (max 100 tokens)
-
-Response Format:
-Reasoning: [your analysis]
-Tool: [tool_name]
-Tool Input: [input]
-Answer: [final answer]
-```
-
-### State Management with LangGraph
-
-**Workflow States**:
-1. **Parse**: Understand user query
-2. **Plan**: Determine tool requirements
-3. **Execute**: Run selected tools
-4. **Synthesize**: Combine results
-5. **Validate**: Check answer quality
-6. **Respond**: Return to user
-
-**Error Handling**:
-- Tool timeout: Fallback to direct reasoning
-- Parse failure: Request clarification
-- Invalid output: Retry with refined prompt
-
----
-
-## Benchmark Evaluation
-
-### Running Benchmarks
-
+Using uv (recommended):
 ```bash
-# Evaluate on GSM8K-style problems
-python benchmarks/evaluate.py \
-  --dataset gsm8k \
-  --num_samples 100 \
-  --output results/gsm8k_eval.json
-
-# Compare with baseline
-python benchmarks/compare.py \
-  --baseline llama3.2:1b \
-  --augmented rares \
-  --dataset gsm8k
+uv sync
 ```
 
-### Sample Results
-
-**Math Word Problem**:
-```
-Query: "A train travels 120 km in 2 hours. If it increases speed by 20 km/h, 
-        how long will it take to travel 300 km?"
-
-RARES Output:
-Reasoning Steps:
-1. Current speed: 120 km / 2 h = 60 km/h
-2. New speed: 60 + 20 = 80 km/h
-3. Time for 300 km: 300 / 80 = 3.75 hours
-
-Answer: 3 hours 45 minutes
-Tokens: 156
-Accuracy: Correct
+Or using pip:
+```bash
+pip install -r requirements.txt
 ```
 
-**Logic Puzzle**:
-```
-Query: "If all Bloops are Razzies and all Razzies are Lazzies, are all Bloops Lazzies?"
+### 2. Option A: Using HuggingFace API (Default)
 
-RARES Output:
-Reasoning Steps:
-1. Premise 1: Bloops ⊆ Razzies
-2. Premise 2: Razzies ⊆ Lazzies
-3. By transitivity: Bloops ⊆ Lazzies
-
-Answer: Yes, all Bloops are Lazzies
-Tokens: 124
-Accuracy: Correct
+Create a `.env` file with your HuggingFace API tokens:
+```bash
+HUGGINGFACE_HUB_TOKEN_1=your_token_here
+HUGGINGFACE_HUB_TOKEN_2=your_token_here  # Optional: for round-robin
+HUGGINGFACE_HUB_TOKEN_3=your_token_here  # Optional
+HUGGINGFACE_HUB_TOKEN_4=your_token_here  # Optional
+HUGGINGFACE_HUB_TOKEN_5=your_token_here  # Optional
 ```
 
----
+**Run with HuggingFace:**
+```bash
+# Test on a single problem
+python3 main.py
 
-## Extending RARES
+# Evaluate on first 5 training problems
+python3 evaluate.py
 
-### Adding Custom Tools
+# Run on full test set
+python3 predict.py
+```
 
+### 2. Option B: Using Ollama (Local Testing)
+
+**Install Ollama:**
+
+Visit [ollama.ai](https://ollama.ai) or install via:
+```bash
+# Linux
+curl -fsSL https://ollama.ai/install.sh | sh
+
+# macOS
+brew install ollama
+
+# Windows
+# Download installer from ollama.ai
+```
+
+**Start Ollama:**
+```bash
+ollama serve
+```
+
+**Pull a Llama model:**
+
+For best results (recommended):
+```bash
+ollama pull llama3.2:3b
+```
+
+For fastest inference (may struggle with complex problems):
+```bash
+ollama pull llama3.2:1b
+```
+
+For highest quality (slower, requires more RAM):
+```bash
+ollama pull llama3.1:8b
+```
+
+**Run with Ollama:**
+```bash
+# Evaluate on first 5 training problems
+python3 evaluate_ollama.py
+
+# Run on full test set
+python3 predict_ollama.py
+```
+
+**Note:** Ollama outputs to `dataset/output_ollama.csv` to avoid overwriting HuggingFace results.
+
+## Model Comparison
+
+| Feature | HuggingFace (Llama 3.1 8B) | Ollama (Llama 3.2 3B) | Ollama (Llama 3.2 1B) |
+|---------|---------------------------|----------------------|----------------------|
+| **Speed** | Moderate (API latency) | Moderate (local) | Fast (local) |
+| **Quality** | Highest (8B parameters) | Good (3B parameters) | Basic (1B parameters) |
+| **Cost** | API calls (rate limits) | Free (local) | Free (local) |
+| **Setup** | Need API tokens | Need Ollama installed | Need Ollama installed |
+| **Use Case** | Production/Final runs | Testing/Development | Quick testing only |
+| **Recommended** | ✅ Production | ✅ Development | ⚠️ Simple tests only |
+
+## Available Tools
+
+1. **Python REPL**: Execute single-line Python code with access to:
+   - `math`, `itertools`, `Counter`, `defaultdict`
+   - List comprehensions and calculations
+   - Example: `list(itertools.permutations([1,2,3]))`
+
+2. **SymbolicSolver**: Solve algebraic equations using SymPy
+   - Example: `x**2 - 4` (solves x²-4=0)
+
+3. **Finish**: Provide the final answer when problem is solved
+
+## TIR Output Format
+
+The agent expects responses in this format:
+```
+Rationale: [One concise sentence about what to do next]
+Action: [Python REPL | SymbolicSolver | Finish]
+Action_Input: [executable code or final answer]
+```
+
+## Configuration
+
+### Adjusting Evaluation Size
+
+Edit the `NUM_PROBLEMS_TO_EVALUATE` variable in `evaluate.py` or `evaluate_ollama.py`:
 ```python
-from rares.tools import BaseTool
-
-class CustomTool(BaseTool):
-    name = "custom_tool"
-    description = "Description of what your tool does"
-    
-    def execute(self, input: str) -> str:
-        # Your tool logic here
-        return result
-
-# Register tool
-agent.register_tool(CustomTool())
+NUM_PROBLEMS_TO_EVALUATE = 10  # Test on first 10 problems
 ```
 
-### Customizing Prompts
+### Adjusting Max Iterations
 
+Edit the max retry limit in the verification modules:
 ```python
-from rares.prompts import PromptTemplate
-
-custom_prompt = PromptTemplate(
-    template="""
-    Your custom instruction template here.
-    Task: {query}
-    """,
-    input_variables=["query"]
-)
-
-agent = Agent(prompt=custom_prompt)
+if iteration >= 15:  # Change this number
+    print("❌ MAX RETRIES REACHED")
 ```
 
----
+### Switching Between Backends
 
-## Performance Optimization
-
-### Token Optimization Techniques
-
-1. **Prompt Compression**:
-   - Removed filler words
-   - Used abbreviations
-   - Result: 35% reduction
-
-2. **Context Management**:
-   - Sliding window (last 3 turns only)
-   - Selective history retention
-   - Result: 40% reduction in long conversations
-
-3. **Early Stopping**:
-   - Confidence threshold: 0.85
-   - Skip unnecessary reasoning steps
-   - Result: 25% faster average time
-
-### Memory Management
-
+**To use HuggingFace:**
 ```python
-# Efficient conversation memory
-agent = Agent(
-    memory_type="sliding_window",
-    window_size=3,
-    summarize_after=5
-)
+from agent.graph import app  # Uses nodes_enhanced.py
 ```
 
----
+**To use Ollama:**
+```python
+from agent.graph_ollama import app  # Uses nodes_ollama.py
+```
 
-## Key Engineering Decisions
+## Troubleshooting
 
-### 1. Why Tool Augmentation?
+### Ollama Issues
 
-**Problem**: Small models (1B params) struggle with complex reasoning
+**"Cannot connect to Ollama"**
+```bash
+# Make sure Ollama is running
+ollama serve
+```
 
-**Options**:
-1. Use larger model (7B+) → Rejected: Too slow on CPU
-2. Fine-tune on reasoning tasks → Rejected: Limited data, overfitting risk
-3. Tool augmentation → **Chosen**: Leverages model strengths, delegates computation
+**"Model not found"**
+```bash
+# Pull the model
+ollama pull llama3.2:1b
 
-**Result**: 45% accuracy improvement with same model
+# Verify it's installed
+ollama list
+```
 
-### 2. Token Budget Strategy
+**"Request timed out"**
+- The 1B model might be slow on some hardware
+- Try increasing timeout in `nodes_ollama.py`: `timeout=120`
 
-**Problem**: Long reasoning chains consume excessive tokens
+### HuggingFace Issues
 
-**Analysis**:
-- No budget: Average 2,487 tokens/query
-- 500 token budget: 1,247 tokens, 78% accuracy
-- 150 token budget: 1,023 tokens, 84% accuracy
+**"Model is currently loading"**
+- Wait a few moments and retry
+- The round-robin system will automatically try other keys
 
-**Decision**: Enforce 150-token budget per step. Forces concise reasoning, improves quality.
+**Rate limit errors**
+- Add more API tokens to `.env` (TOKEN_2, TOKEN_3, etc.)
+- The system rotates between available keys
 
-### 3. State Management Choice
+## Output Files
 
-**Problem**: Need to track multi-step reasoning with branching logic
+- `dataset/output.csv` - Predictions using HuggingFace API
+- `dataset/output_ollama.csv` - Predictions using Ollama
+- Both files have format: `prediction` column with one answer per row
 
-**Options**:
-1. Custom state machine → Rejected: Complex, error-prone
-2. LangChain chains → Rejected: Too linear, inflexible
-3. LangGraph → **Chosen**: Visual workflows, flexible branching, built-in error handling
+## Development
 
----
+### Creating Custom Nodes
 
-## Limitations
+1. Copy `agent/nodes_enhanced.py` as a template
+2. Modify the `call_*_llm()` function for your LLM backend
+3. Create corresponding graph file: `agent/graph_custom.py`
+4. Update imports to use your new nodes
 
-- **Language**: English only (model limitation)
-- **Domain Knowledge**: Limited to pre-trained knowledge + tool capabilities
-- **Tool Reliability**: Dependent on external tool availability (e.g., web search)
-- **Complex Reasoning**: May struggle with highly abstract or philosophical questions
-- **Context Length**: Sliding window approach loses distant conversation context
+### Adding New Tools
 
----
-
-## Future Work
-
-- Multi-language support through model swapping
-- Custom tool marketplace for domain-specific extensions
-- Fine-tuning on reasoning datasets for further improvement
-- Integration with larger models for hybrid approach
-- Distributed reasoning across multiple agents
-- Real-time learning from user feedback
-
----
-
-## References
-
-- [LLaMA 3.2 Model Card](https://ai.meta.com/llama/)
-- [LangGraph Documentation](https://python.langchain.com/docs/langgraph)
-- [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629)
-- [Toolformer: Language Models Can Teach Themselves to Use Tools](https://arxiv.org/abs/2302.04761)
-
----
-
-## Contributing
-
-Contributions are welcome. Areas of interest:
-
-- New tool implementations
-- Performance optimizations
-- Benchmark datasets
-- Documentation improvements
-
-Please follow standard contribution workflow:
-1. Fork repository
-2. Create feature branch
-3. Add tests for new features
-4. Submit pull request
-
----
+1. Create tool file in `tools/` directory
+2. Add tool execution logic in `tool_execution()` function
+3. Update `tool_router()` to recognize new tool
+4. Update system prompt with tool description
 
 ## License
 
-This project is licensed under the MIT License - see [LICENSE](LICENSE) file for details.
-
----
-
-## Author
-
-**Shrihari Telang**
-
-- GitHub: [@SSHRIHARI006](https://github.com/SSHRIHARI006)
-- LinkedIn: [shriharitelang06](https://www.linkedin.com/in/shriharitelang06/)
-- Email: shriharitelang06@gmail.com
-
----
+This project is for educational and research purposes.
 
 ## Acknowledgments
 
-- LLaMA model by Meta AI
-- LangChain and LangGraph frameworks
-- Ollama for local model serving
-- IIIT Nagpur for computational resources
-- Open-source community for tool libraries
+Built on the RARES framework with LangGraph for agent orchestration.
